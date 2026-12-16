@@ -4,29 +4,45 @@ const path = require("path");
 
 const app = express();
 const PORT = process.env.PORT || 10000;
+const API = "https://api.epidemicsound.com/v0";
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/api/health", (req, res) => {
-  res.json({
-    status: "ok",
-    name: "AfroWave Global"
-  });
+  res.json({ status: "ok", name: "AfroWave Global" });
 });
 
-app.get("/api/epidemic-test", async (req, res) => {
+app.get("/api/search", async (req, res) => {
   const key = process.env.EPIDEMIC_API_KEY;
 
   if (!key) {
     return res.status(500).json({
-      message: "API key is missing."
+      results: [],
+      message: "Music API key is missing."
     });
   }
 
   try {
+    const params = new URLSearchParams();
+    params.set("limit", "24");
+
+    const searchTerm = [
+      req.query.q || "",
+      req.query.genre || ""
+    ].filter(Boolean).join(" ");
+
+    if (searchTerm) {
+      params.set("term", searchTerm);
+      params.set("sort", "Relevance");
+      params.set("order", "desc");
+    } else {
+      params.set("sort", "Popularity");
+      params.set("order", "desc");
+    }
+
     const response = await fetch(
-      "https://api.epidemicsound.com/v0/tracks/search?limit=5&term=afrobeats",
+      `${API}/tracks/search?${params.toString()}`,
       {
         headers: {
           Authorization: `Bearer ${key}`,
@@ -36,21 +52,35 @@ app.get("/api/epidemic-test", async (req, res) => {
     );
 
     if (!response.ok) {
-      return res.status(response.status).json({
-        message: "Epidemic Sound API request failed."
-      });
+      throw new Error(`Epidemic API returned ${response.status}`);
     }
 
-    const data = await response.json();
+    const payload = await response.json();
+    const tracks = payload.tracks || [];
+
+    const results = tracks.map(track => ({
+      id: track.id,
+      title: track.title || "Untitled",
+      artist: (track.mainArtists || []).join(", ") || "Unknown artist",
+      genre: (track.genres || []).map(g => g.name).join(", ") || "Music",
+      artwork: track.images?.M || track.images?.default || "",
+      bpm: track.bpm || null,
+      previewOnly: track.isPreviewOnly === true,
+      source: "Epidemic Sound"
+    }));
 
     res.json({
-      connected: true,
-      message: "Epidemic Sound API connected.",
-      tracksFound: data.data?.length || 0
+      results,
+      message: results.length
+        ? "Epidemic Sound catalogue loaded."
+        : "No tracks found. Try another search."
     });
+
   } catch (error) {
+    console.error("Music search error:", error.message);
     res.status(502).json({
-      message: "Unable to reach Epidemic Sound."
+      results: [],
+      message: "Music catalogue unavailable. Please try again."
     });
   }
 });
