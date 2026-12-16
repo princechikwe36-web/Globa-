@@ -89,6 +89,57 @@ app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+app.get("/api/apple-search", async (req, res) => {
+  try {
+    const term = req.query.q || "Afrobeats";
+    const country = "ng";
+
+    const params = new URLSearchParams({
+      term,
+      entity: "song",
+      country,
+      limit: "24"
+    });
+
+    const response = await fetch(
+      `https://itunes.apple.com/search?${params.toString()}`
+    );
+
+    if (!response.ok) {
+      throw new Error("Apple search failed");
+    }
+
+    const data = await response.json();
+
+    const results = (data.results || []).map(track => ({
+      id: String(track.trackId),
+      title: track.trackName || "Unknown title",
+      artist: track.artistName || "Unknown artist",
+      genre: track.primaryGenreName || "Music",
+      artwork: track.artworkUrl100 || "",
+      previewUrl: track.previewUrl || null,
+      url: track.trackViewUrl || "",
+      source: "Apple Music"
+    }));
+
+    res.json({
+      results,
+      message: results.length
+        ? "Apple music catalogue loaded."
+        : "No Apple Music results found."
+    });
+
+  } catch (error) {
+    console.error("Apple search error:", error.message);
+
+    res.status(502).json({
+      results: [],
+      message: "Apple Music search unavailable."
+    });
+  }
+});
+
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`AfroWave Global running on port ${PORT}`);
 });
