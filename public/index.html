@@ -1,11 +1,12 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#0b0b0d">
-<title>AfroWave Global</title>
-<link rel="stylesheet" href="/styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0b0d">
+  <title>AfroWave Global</title>
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 
@@ -15,31 +16,62 @@
 </header>
 
 <main>
+
   <section class="hero">
     <p class="eyebrow">YOUR SOUND. THE WHOLE WORLD.</p>
-    <h1>Discover what<br><span>the world is playing.</span></h1>
-    <p class="subtitle">Explore global music, discover new artists and find trending sounds.</p>
+
+    <h1>Discover what<br>
+      <span>the world is playing.</span>
+    </h1>
+
+    <p class="subtitle">
+      Explore global music, discover new artists and find trending sounds.
+    </p>
 
     <form id="searchForm">
-      <input id="searchInput" placeholder="Search songs, artists or genres..." type="search">
+      <input
+        id="searchInput"
+        placeholder="Search songs, artists or genres..."
+        type="search"
+      >
       <button type="submit">SEARCH</button>
     </form>
-
-    <div class="genres" id="genres">
-      <button class="active" data-genre="">All Music</button>
-      <button data-genre="Afrobeats">Afrobeats</button>
-      <button data-genre="Amapiano">Amapiano</button>
-      <button data-genre="Afropop">Afropop</button>
-      <button data-genre="Hip-Hop">Hip-Hop</button>
-      <button data-genre="Pop">Pop</button>
-    </div>
   </section>
 
   <section class="music-section">
+
     <p class="eyebrow">GLOBAL DISCOVERY</p>
-    <h2>Trending Sounds</h2>
-    <p id="notice">Loading music catalogue...</p>
+    <h2 id="chartTitle">Global Top 100</h2>
+
+    <p>Discover the most-played songs across different countries.</p>
+
+    <div class="chart-controls">
+
+      <select id="countrySelect">
+        <option value="global">🌍 Global Top 100</option>
+        <option value="ng">🇳🇬 Nigeria</option>
+        <option value="za">🇿🇦 South Africa</option>
+        <option value="gb">🇬🇧 United Kingdom</option>
+        <option value="us">🇺🇸 United States</option>
+        <option value="au">🇦🇺 Australia</option>
+      </select>
+
+      <select id="genreSelect">
+        <option value="">All Genres</option>
+        <option value="Afrobeats">Afrobeats</option>
+        <option value="Amapiano">Amapiano</option>
+        <option value="Afropop">Afropop</option>
+        <option value="Hip-Hop">Hip-Hop</option>
+        <option value="Pop">Pop</option>
+        <option value="R&B">R&B</option>
+      </select>
+
+    </div>
+
+    <p id="notice">Loading global music...</p>
+
     <div id="trackGrid" class="track-grid"></div>
+
   </section>
 
   <section class="video-section">
@@ -48,8 +80,10 @@
       <h2>Music Videos</h2>
       <p>Discover music videos from authorized sources.</p>
     </div>
+
     <span class="play-icon">▶</span>
   </section>
+
 </main>
 
 <footer>
@@ -58,6 +92,8 @@
   <small>© 2026 AfroWave Global</small>
 </footer>
 
-<script src="/app.js"></script>
+<script src="/app.js?v=3"></script>
+
 </body>
-  </html>
+</html>
+
