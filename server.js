@@ -1,3 +1,4 @@
+
 const express = require("express");
 const path = require("path");
 
@@ -5,7 +6,6 @@ const app = express();
 const PORT = process.env.PORT || 10000;
 
 app.use(express.json());
-
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/api/health", (req, res) => {
@@ -15,11 +15,44 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-app.get("/api/search", (req, res) => {
-  res.json({
-    results: [],
-    message: "Music catalogue connection coming soon."
-  });
+app.get("/api/epidemic-test", async (req, res) => {
+  const key = process.env.EPIDEMIC_API_KEY;
+
+  if (!key) {
+    return res.status(500).json({
+      message: "API key is missing."
+    });
+  }
+
+  try {
+    const response = await fetch(
+      "https://api.epidemicsound.com/v0/tracks/search?limit=5&term=afrobeats",
+      {
+        headers: {
+          Authorization: `Bearer ${key}`,
+          Accept: "application/json"
+        }
+      }
+    );
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        message: "Epidemic Sound API request failed."
+      });
+    }
+
+    const data = await response.json();
+
+    res.json({
+      connected: true,
+      message: "Epidemic Sound API connected.",
+      tracksFound: data.data?.length || 0
+    });
+  } catch (error) {
+    res.status(502).json({
+      message: "Unable to reach Epidemic Sound."
+    });
+  }
 });
 
 app.get("*", (req, res) => {
