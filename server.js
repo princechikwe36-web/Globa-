@@ -1,179 +1,250 @@
 
-const grid = document.getElementById("trackGrid");
-const notice = document.getElementById("notice");
-const input = document.getElementById("searchInput");
+const express = require("express");
+const path = require("path");
 
-let activeGenre = "";
+const app = express();
+const PORT = process.env.PORT || 10000;
+const API = "https://api.epidemicsound.com/v0";
 
-async function loadTracks() {
-  notice.textContent = "Searching global music...";
-  grid.innerHTML = "";
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
 
-  const query = input.value.trim();
-  const appleTerm = query || activeGenre || "Afrobeats";
+const countries = ["ng", "za", "gb", "us", "au"];
 
-  const params = new URLSearchParams();
-
-  if (query) params.set("q", query);
-  if (activeGenre) params.set("genre", activeGenre);
-
-  const appleParams = new URLSearchParams({
-    q: appleTerm
+// HEALTH CHECK
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "ok",
+    name: "AfroWave Global"
   });
+});
+
+// EPIDEMIC SOUND SEARCH
+app.get("/api/search", async (req, res) => {
+  const key = process.env.EPIDEMIC_API_KEY;
+
+  if (!key) {
+    return res.status(500).json({
+      results: [],
+      message: "Music API key is missing."
+    });
+  }
 
   try {
-    const [epidemicResponse, appleResponse] = await Promise.allSettled([
-      fetch(`/api/search?${params.toString()}`),
-      fetch(`/api/apple-search?${appleParams.toString()}`)
-    ]);
+    const params = new URLSearchParams();
+    params.set("limit", "24");
 
-    let epidemicTracks = [];
-    let appleTracks = [];
+    const searchTerm = [
+      req.query.q || "",
+      req.query.genre || ""
+    ].filter(Boolean).join(" ");
 
-    if (epidemicResponse.status === "fulfilled" &&
-        epidemicResponse.value.ok) {
-      const data = await epidemicResponse.value.json();
-      epidemicTracks = Array.isArray(data.results)
-        ? data.results
-        : [];
+    if (searchTerm) {
+      params.set("term", searchTerm);
+      params.set("sort", "Relevance");
+      params.set("order", "desc");
+    } else {
+      params.set("sort", "Popularity");
+      params.set("order", "desc");
     }
 
-    if (appleResponse.status === "fulfilled" &&
-        appleResponse.value.ok) {
-      const data = await appleResponse.value.json();
-      appleTracks = Array.isArray(data.results)
-        ? data.results
-        : [];
-    }
-
-    // Put Apple Music results first when searching for a song.
-    if (query) {
-      appleTracks.sort((a, b) => {
-        const search = query.toLowerCase();
-
-        const score = track => {
-          let points = 0;
-          if (track.title.toLowerCase() === search) points += 10;
-          if (track.title.toLowerCase().includes(search)) points += 5;
-          if (track.artist.toLowerCase().includes(search)) points += 5;
-          return points;
-        };
-
-        return score(b) - score(a);
-      });
-    }
-
-    const combinedTracks = [
-      ...appleTracks,
-      ...epidemicTracks
-    ];
-
-    renderTracks(combinedTracks);
-
-    notice.textContent = combinedTracks.length
-      ? `Found ${appleTracks.length} Apple Music results and ${epidemicTracks.length} Epidemic Sound results.`
-      : "No songs found. Try another search.";
-
-  } catch (error) {
-    console.error("AfroWave error:", error);
-    notice.textContent = "Unable to load music. Please try again.";
-  }
-}
-
-function renderTracks(tracks) {
-  if (!tracks.length) {
-    grid.innerHTML =
-      '<p class="empty">No tracks found. Try another search.</p>';
-    return;
-  }
-
-  grid.innerHTML = tracks.map(track => {
-    const isApple = track.source === "Apple Music";
-
-    const songLink = safeUrl(
-      isApple ? track.url : "https://www.epidemicsound.com/"
+    const response = await fetch(
+      `${API}/tracks/search?${params.toString()}`,
+      {
+        headers: {
+          Authorization: `Bearer ${key}`,
+          Accept: "application/json"
+        }
+      }
     );
 
-    const previewLink = safeUrl(track.previewUrl);
+    if (!response.ok) {
+      throw new Error(`Epidemic API returned ${response.status}`);
+    }
 
-    return `
-      <article class="track">
-        <div class="track-artwork">
-          ${track.artwork
-            ? `<img src="${escapeHtml(track.artwork)}"
-                 alt="${escapeHtml(track.title)} artwork"
-                 loading="lazy"
-                 onerror="this.style.display='none'">`
-            : '<div class="art-placeholder">♫</div>'}
-        </div>
+    const payload = await response.json();
 
-        <div class="track-info">
-          <h3>${escapeHtml(track.title)}</h3>
-          <p>${escapeHtml(track.artist)}</p>
+    const results = (payload.tracks || []).map(track => ({
+      id: track.id,
+      title: track.title || "Untitled",
+      artist: (track.mainArtists || []).join(", ") || "Unknown artist",
+      genre: (track.genres || []).map(g => g.name).join(", ") || "Music",
+      artwork: track.images?.M || track.images?.default || "",
+      bpm: track.bpm || null,
+      previewOnly: track.isPreviewOnly === true,
+      source: "Epidemic Sound"
+    }));
 
-          <div class="track-meta">
-            <span>${escapeHtml(track.genre || "Music")}</span>
-            <span>${escapeHtml(track.source || "Music")}</span>
-          </div>
+    res.json({
+      results,
+      message: "Epidemic Sound catalogue loaded."
+    });
 
-          ${isApple && previewLink
-            ? `
-              <p>30-second preview</p>
-              <audio controls preload="none"
-                src="${escapeHtml(previewLink)}">
-              </audio>
-            `
-            : ""}
-
-          <a href="${escapeHtml(songLink || "https://www.apple.com/apple-music/")}"
-             target="_blank"
-             rel="noopener noreferrer"
-             class="track-link">
-            ${isApple ? "OPEN IN APPLE MUSIC" : "EXPLORE EPIDEMIC SOUND"}
-          </a>
-        </div>
-      </article>
-    `;
-  }).join("");
-}
-
-function safeUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" ? url.href : "";
-  } catch {
-    return "";
+  } catch (error) {
+    console.error("Epidemic search error:", error.message);
+    res.status(502).json({
+      results: [],
+      message: "Epidemic Sound unavailable."
+    });
   }
-}
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[char]);
-}
-
-document.getElementById("searchForm").addEventListener("submit", event => {
-  event.preventDefault();
-  loadTracks();
 });
 
-document.getElementById("genres").addEventListener("click", event => {
-  const button = event.target.closest("button[data-genre]");
-  if (!button) return;
+// APPLE MUSIC SEARCH
+app.get("/api/apple-search", async (req, res) => {
+  try {
+    const term = req.query.q || "Afrobeats";
 
-  activeGenre = button.dataset.genre;
+    const params = new URLSearchParams({
+      term,
+      entity: "song",
+      country: "ng",
+      limit: "24"
+    });
 
-  document.querySelectorAll(".genres button").forEach(chip => {
-    chip.classList.toggle("active", chip === button);
-  });
+    const response = await fetch(
+      `https://itunes.apple.com/search?${params.toString()}`
+    );
 
-  loadTracks();
+    if (!response.ok) {
+      throw new Error(`Apple returned ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    const results = (data.results || []).map(track => ({
+      id: String(track.trackId),
+      title: track.trackName || "Unknown title",
+      artist: track.artistName || "Unknown artist",
+      genre: track.primaryGenreName || "Music",
+      artwork: track.artworkUrl100 || "",
+      previewUrl: track.previewUrl || null,
+      url: track.trackViewUrl || "",
+      source: "Apple Music"
+    }));
+
+    res.json({
+      results,
+      message: results.length
+        ? "Apple Music catalogue loaded."
+        : "No Apple Music results found."
+    });
+
+  } catch (error) {
+    console.error("Apple search error:", error.message);
+    res.status(502).json({
+      results: [],
+      message: "Apple Music unavailable."
+    });
+  }
 });
 
-loadTracks();
+// GLOBAL AND COUNTRY TRENDING CHARTS
+app.get("/api/trending", async (req, res) => {
+  const selectedCountry = (req.query.country || "global").toLowerCase();
 
-      
+  const selectedCountries =
+    selectedCountry === "global"
+      ? countries
+      : countries.includes(selectedCountry)
+        ? [selectedCountry]
+        : null;
+
+  if (!selectedCountries) {
+    return res.status(400).json({
+      results: [],
+      message: "Unsupported country."
+    });
+  }
+
+  try {
+    const feeds = await Promise.allSettled(
+      selectedCountries.map(async country => {
+        const url =
+          `https://rss.applemarketingtools.com/api/v2/${country}/music/most-played/100/songs.json`;
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(`Chart unavailable: ${country}`);
+        }
+
+        const data = await response.json();
+
+        return (data.feed?.results || []).map((song, index) => ({
+          id: String(song.id),
+          title: song.name,
+          artist: song.artistName,
+          artwork: song.artworkUrl100 || "",
+          url: song.url || "",
+          genre: song.genres?.[0]?.name || "Music",
+          country,
+          rank: index + 1,
+          source: "Apple Music Charts"
+        }));
+      })
+    );
+
+    const successfulFeeds = feeds
+      .filter(feed => feed.status === "fulfilled")
+      .map(feed => feed.value);
+
+    const allSongs = successfulFeeds.flat();
+
+    const grouped = new Map();
+
+    for (const song of allSongs) {
+      const existing = grouped.get(song.id);
+
+      if (existing) {
+        existing.chartAppearances++;
+        existing.countries.push(song.country);
+      } else {
+        grouped.set(song.id, {
+          ...song,
+          chartAppearances: 1,
+          countries: [song.country]
+        });
+      }
+    }
+
+    let results = [...grouped.values()];
+
+    if (selectedCountry === "global") {
+      results.sort((a, b) =>
+        b.chartAppearances - a.chartAppearances ||
+        a.rank - b.rank
+      );
+
+      results = results.slice(0, 100);
+    } else {
+      results.sort((a, b) => a.rank - b.rank);
+    }
+
+    res.json({
+      results,
+      country: selectedCountry,
+      countriesLoaded: successfulFeeds.length,
+      message: results.length
+        ? "Trending charts loaded successfully."
+        : "No chart results available."
+    });
+
+  } catch (error) {
+    console.error("Trending error:", error.message);
+
+    res.status(502).json({
+      results: [],
+      message: "Trending charts are temporarily unavailable."
+    });
+  }
+});
+
+// HOMEPAGE — KEEP LAST
+app.get("*", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
+// START SERVER
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`AfroWave Global running on port ${PORT}`);
+});
