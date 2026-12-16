@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0b0d">
+<title>AfroWave Global</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="navbar">
+  <a class="logo" href="/">AFROWAVE <span>GLOBAL</span></a>
+  <span class="tagline">WORLDWIDE MUSIC</span>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">YOUR SOUND. THE WHOLE WORLD.</p>
+    <h1>Discover what<br><span>the world is playing.</span></h1>
+    <p class="subtitle">Explore global music, discover new artists and find trending sounds.</p>
+
+    <form id="searchForm">
+      <input id="searchInput" placeholder="Search songs, artists or genres..." type="search">
+      <button type="submit">SEARCH</button>
+    </form>
+
+    <div class="genres" id="genres">
+      <button class="active" data-genre="">All Music</button>
+      <button data-genre="Afrobeats">Afrobeats</button>
+      <button data-genre="Amapiano">Amapiano</button>
+      <button data-genre="Afropop">Afropop</button>
+      <button data-genre="Hip-Hop">Hip-Hop</button>
+      <button data-genre="Pop">Pop</button>
+    </div>
+  </section>
+
+  <section class="music-section">
+    <p class="eyebrow">GLOBAL DISCOVERY</p>
+    <h2>Trending Sounds</h2>
+    <p id="notice">Loading music catalogue...</p>
+    <div id="trackGrid" class="track-grid"></div>
+  </section>
+
+  <section class="video-section">
+    <div>
+      <p class="eyebrow">WATCH & DISCOVER</p>
+      <h2>Music Videos</h2>
+      <p>Discover music videos from authorized sources.</p>
+    </div>
+    <span class="play-icon">▶</span>
+  </section>
+</main>
+
+<footer>
+  <strong>AFROWAVE <span>GLOBAL</span></strong>
+  <p>Music discovery without borders.</p>
+  <small>© 2026 AfroWave Global</small>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+  </html>
