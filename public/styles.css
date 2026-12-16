@@ -291,6 +291,12 @@ footer {
 
 @media(max-width: 420px) {
   .track-grid {
+    @media(max-width: 650px) {
+  .track-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+    }
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
