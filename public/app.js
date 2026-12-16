@@ -1,4 +1,4 @@
-
+  
 const grid = document.getElementById("trackGrid");
 const notice = document.getElementById("notice");
 const input = document.getElementById("searchInput");
@@ -6,34 +6,73 @@ const input = document.getElementById("searchInput");
 let activeGenre = "";
 
 async function loadTracks() {
-  notice.textContent = "Loading global music...";
+  notice.textContent = "Searching global music...";
   grid.innerHTML = "";
+
+  const query = input.value.trim();
+  const appleTerm = query || activeGenre || "Afrobeats";
 
   const params = new URLSearchParams();
 
-  if (input.value.trim()) {
-    params.set("q", input.value.trim());
-  }
+  if (query) params.set("q", query);
+  if (activeGenre) params.set("genre", activeGenre);
 
-  if (activeGenre) {
-    params.set("genre", activeGenre);
-  }
+  const appleParams = new URLSearchParams({
+    q: appleTerm
+  });
 
   try {
-    const response = await fetch(`/api/search?${params.toString()}`);
+    const [epidemicResponse, appleResponse] = await Promise.allSettled([
+      fetch(`/api/search?${params.toString()}`),
+      fetch(`/api/apple-search?${appleParams.toString()}`)
+    ]);
 
-    if (!response.ok) {
-      throw new Error("Server error: " + response.status);
+    let epidemicTracks = [];
+    let appleTracks = [];
+
+    if (epidemicResponse.status === "fulfilled" &&
+        epidemicResponse.value.ok) {
+      const data = await epidemicResponse.value.json();
+      epidemicTracks = Array.isArray(data.results)
+        ? data.results
+        : [];
     }
 
-    const data = await response.json();
-
-    if (!Array.isArray(data.results)) {
-      throw new Error("Invalid music response");
+    if (appleResponse.status === "fulfilled" &&
+        appleResponse.value.ok) {
+      const data = await appleResponse.value.json();
+      appleTracks = Array.isArray(data.results)
+        ? data.results
+        : [];
     }
 
-    renderTracks(data.results);
-    notice.textContent = data.message || "Music catalogue loaded.";
+    // Put Apple Music results first when searching for a song.
+    if (query) {
+      appleTracks.sort((a, b) => {
+        const search = query.toLowerCase();
+
+        const score = track => {
+          let points = 0;
+          if (track.title.toLowerCase() === search) points += 10;
+          if (track.title.toLowerCase().includes(search)) points += 5;
+          if (track.artist.toLowerCase().includes(search)) points += 5;
+          return points;
+        };
+
+        return score(b) - score(a);
+      });
+    }
+
+    const combinedTracks = [
+      ...appleTracks,
+      ...epidemicTracks
+    ];
+
+    renderTracks(combinedTracks);
+
+    notice.textContent = combinedTracks.length
+      ? `Found ${appleTracks.length} Apple Music results and ${epidemicTracks.length} Epidemic Sound results.`
+      : "No songs found. Try another search.";
 
   } catch (error) {
     console.error("AfroWave error:", error);
@@ -48,35 +87,63 @@ function renderTracks(tracks) {
     return;
   }
 
-  grid.innerHTML = tracks.map(track => `
-    <article class="track">
-      <div class="track-artwork">
-        ${track.artwork
-          ? `<img src="${escapeHtml(track.artwork)}"
-               alt="${escapeHtml(track.title)} artwork"
-               loading="lazy"
-               onerror="this.style.display='none'">`
-          : '<div class="art-placeholder">♫</div>'}
-      </div>
+  grid.innerHTML = tracks.map(track => {
+    const isApple = track.source === "Apple Music";
 
-      <div class="track-info">
-        <h3>${escapeHtml(track.title)}</h3>
-        <p>${escapeHtml(track.artist)}</p>
+    const songLink = safeUrl(
+      isApple ? track.url : "https://www.epidemicsound.com/"
+    );
 
-        <div class="track-meta">
-          <span>${escapeHtml(track.genre || "Music")}</span>
-          ${track.bpm ? `<span>${escapeHtml(track.bpm)} BPM</span>` : ""}
+    const previewLink = safeUrl(track.previewUrl);
+
+    return `
+      <article class="track">
+        <div class="track-artwork">
+          ${track.artwork
+            ? `<img src="${escapeHtml(track.artwork)}"
+                 alt="${escapeHtml(track.title)} artwork"
+                 loading="lazy"
+                 onerror="this.style.display='none'">`
+            : '<div class="art-placeholder">♫</div>'}
         </div>
 
-        <a href="https://www.epidemicsound.com/"
-           target="_blank"
-           rel="noopener noreferrer"
-           class="track-link">
-          VIEW TRACK
-        </a>
-      </div>
-    </article>
-  `).join("");
+        <div class="track-info">
+          <h3>${escapeHtml(track.title)}</h3>
+          <p>${escapeHtml(track.artist)}</p>
+
+          <div class="track-meta">
+            <span>${escapeHtml(track.genre || "Music")}</span>
+            <span>${escapeHtml(track.source || "Music")}</span>
+          </div>
+
+          ${isApple && previewLink
+            ? `
+              <p>30-second preview</p>
+              <audio controls preload="none"
+                src="${escapeHtml(previewLink)}">
+              </audio>
+            `
+            : ""}
+
+          <a href="${escapeHtml(songLink || "https://www.apple.com/apple-music/")}"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="track-link">
+            ${isApple ? "OPEN IN APPLE MUSIC" : "EXPLORE EPIDEMIC SOUND"}
+          </a>
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 
 function escapeHtml(value) {
